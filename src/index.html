@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Try document text recognition and face comparison with synthetic samples.">
+  <title>Proofbench · Identity verification prototype</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand"><span class="brand-icon" aria-hidden="true"></span>Proofbench</div>
+      <a class="dashboard-link" href="/dashboard">Workspace</a>
+      <span class="environment"><span aria-hidden="true"></span> Sandbox</span>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <h1>Verify your identity</h1>
+      <p>Compare the details you enter with an ID photo, then compare the ID portrait with a selfie.</p>
+    </div>
+    <p class="panel" id="applicant-session" role="status" hidden></p>
+    <ol class="steps" aria-label="Verification progress">
+      <li data-indicator="0"><span>1</span> Your details</li>
+      <li data-indicator="1"><span>2</span> ID photo</li>
+      <li data-indicator="2"><span>3</span> Selfie</li>
+      <li data-indicator="3"><span>4</span> Results</li>
+    </ol>
+    <div class="workspace">
+      <section class="panel" aria-label="Verification form">
+        <section data-stage="0">
+          <div class="panel-heading">
+            <h2 tabindex="-1">Your details</h2>
+            <p>Enter the name and date of birth as they appear on the sample ID.</p>
+          </div>
+          <p id="saved-note" class="saved-note"></p>
+          <form id="details-form">
+            <label>Full name<input id="name" type="text" placeholder="e.g. Avery Morgan" maxlength="100" autocomplete="off" required></label>
+            <label>Date of birth<input id="birth-date" type="date" min="1900-01-01" autocomplete="off" required></label>
+            <label class="synthetic-consent" hidden><input id="synthetic-consent" type="checkbox"> I am using fictional details and synthetic photos.</label>
+            <div class="controls">
+              <button class="primary" type="submit">Continue to ID photo</button>
+              <button class="plain" id="fill-sample" type="button">Use sample details</button>
+            </div>
+          </form>
+        </section>
+        <section data-stage="1" hidden>
+          <div class="panel-heading">
+            <h2 tabindex="-1">Photograph an ID</h2>
+            <p>Keep the whole sample card in frame. Proofbench will find the card and read its details.</p>
+          </div>
+          <div class="capture" data-capture="document">
+            <div class="capture-screen">
+              <div class="capture-empty"><span class="capture-mark document-mark" aria-hidden="true"></span><p>Keep the whole card in frame</p></div>
+              <img alt="Selected ID image" hidden>
+              <video aria-label="ID camera preview" autoplay playsinline muted hidden></video>
+            </div>
+            <div class="capture-actions">
+              <button type="button" class="secondary" data-camera>Open camera</button>
+              <button type="button" class="secondary" data-snap hidden disabled>Take photo</button>
+              <button type="button" class="plain" data-upload>Choose file</button>
+              <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose ID image" hidden>
+              <button type="button" class="plain" data-sample>Use sample ID</button>
+            </div>
+            <details class="region-picker" id="ocr-region-picker" hidden>
+              <summary>Crop and mark ID fields</summary>
+              <p>Mark the unreadable field or the card edges, then read the ID again.</p>
+              <label><span id="ocr-area-label">Area to mark</span>
+                <select id="ocr-area" aria-labelledby="ocr-area-label">
+                  <option value="card">Whole card</option>
+                  <option value="name">Full name</option>
+                  <option value="birth">Date of birth</option>
+                </select>
+              </label>
+              <label hidden><span id="ocr-order-label">Date order</span>
+                <select id="ocr-date-order" aria-labelledby="ocr-order-label">
+                  <option value="auto">Automatic for unambiguous dates</option>
+                  <option value="mdy">Month / day / year</option>
+                  <option value="dmy">Day / month / year</option>
+                </select>
+              </label>
+              <canvas role="img" aria-label="ID photo. Drag to mark an area, or use the edge controls below."></canvas>
+              <fieldset>
+                <legend>Set edges from 0 to 100 percent</legend>
+                <label>Left<input data-edge="left" type="number" min="0" max="100" step="0.1"></label>
+                <label>Top<input data-edge="top" type="number" min="0" max="100" step="0.1"></label>
+                <label>Right<input data-edge="right" type="number" min="0" max="100" step="0.1"></label>
+                <label>Bottom<input data-edge="bottom" type="number" min="0" max="100" step="0.1"></label>
+              </fieldset>
+              <div class="controls">
+                <button type="button" class="secondary" id="ocr-set-area">Set area from edges</button>
+                <button type="button" class="plain" id="ocr-clear-area">Clear this area</button>
+              </div>
+              <p role="status" id="ocr-area-status"></p>
+            </details>
+            <p class="feedback" role="status"></p>
+          </div>
+          <div class="capture" data-capture="document-back">
+            <div class="panel-heading compact">
+              <h3>Back of ID (optional)</h3>
+              <p>Upload the back to read the PDF417 barcode and cross-check more fields.</p>
+            </div>
+            <div class="capture-screen">
+              <div class="capture-empty"><span class="capture-mark document-mark" aria-hidden="true"></span><p>Keep the barcode in frame</p></div>
+              <img alt="Selected ID back image" hidden>
+              <video aria-label="ID back camera preview" autoplay playsinline muted hidden></video>
+            </div>
+            <div class="capture-actions">
+              <button type="button" class="secondary" data-camera>Open camera</button>
+              <button type="button" class="secondary" data-snap hidden disabled>Take photo</button>
+              <button type="button" class="plain" data-upload>Choose file</button>
+              <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose ID back image" hidden>
+            </div>
+            <p class="feedback" role="status"></p>
+          </div>
+          <div class="controls">
+            <button class="primary" id="continue-id" type="button" hidden>Continue to selfie</button>
+            <button class="secondary" id="read-id" type="button" hidden>Read ID again</button>
+            <button class="plain" data-back="0" type="button">Back</button>
+          </div>
+        </section>
+        <section data-stage="2" hidden>
+          <div class="panel-heading">
+            <h2 tabindex="-1">Take a selfie</h2>
+            <p>Frame one face from the front in even light.</p>
+          </div>
+          <div id="id-summary" class="summary" role="status"></div>
+          <div class="capture" data-capture="selfie">
+            <div class="capture-screen">
+              <div class="capture-empty"><span class="capture-mark face-mark" aria-hidden="true"></span><p>Center one face in the frame</p></div>
+              <img alt="Selected selfie image" hidden>
+              <video aria-label="Selfie camera preview" autoplay playsinline muted hidden></video>
+            </div>
+            <div class="capture-actions">
+              <button type="button" class="secondary" data-camera>Open camera</button>
+              <button type="button" class="secondary" data-snap hidden disabled>Take photo</button>
+              <button type="button" class="plain" data-upload>Choose file</button>
+              <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose selfie image" hidden>
+              <button type="button" class="plain" data-sample>Use sample selfie</button>
+              <button type="button" class="plain" data-other>Use different face</button>
+            </div>
+            <p class="feedback" role="status"></p>
+          </div>
+          <div class="controls">
+            <button class="primary" id="compare" type="button" disabled>Compare faces</button>
+            <button class="plain" data-back="1" type="button">Back</button>
+          </div>
+        </section>
+        <section data-stage="3" hidden>
+          <div class="panel-heading">
+            <h2 tabindex="-1">Verification results</h2>
+            <p id="outcome" class="outcome"></p>
+          </div>
+          <div class="comparison" id="comparison"></div>
+          <details class="ocr">
+            <summary>View extracted ID text</summary>
+            <pre id="ocr-text"></pre>
+          </details>
+          <div class="controls">
+            <button class="primary" id="restart" type="button">Start over</button>
+            <button class="plain" data-back="2" type="button">Try another selfie</button>
+            <button class="plain" data-back="1" type="button">Try another ID</button>
+          </div>
+        </section>
+      </section>
+
+      <aside class="sandbox" aria-labelledby="sandbox-title">
+        <div class="sandbox-copy">
+          <span class="sandbox-label">SAMPLE IDENTITY</span>
+          <h2 id="sandbox-title">Try it with sample photos</h2>
+          <p>Use Avery’s sample ID and selfie to try the full check without sharing personal information.</p>
+        </div>
+        <div class="id-display">
+          <div class="visual-id" aria-hidden="true">
+            <div class="visual-id-header"><span>PROOFBENCH</span><span>SAMPLE ID</span></div>
+            <div class="visual-id-body">
+              <img src="samples/avery-id.jpg" alt="" width="78" height="91">
+              <div><small>FULL NAME</small><strong>Avery Morgan</strong><small>DATE OF BIRTH</small><strong>1995-06-18</strong></div>
+            </div>
+            <div class="visual-id-bottom">FICTIONAL RECORD</div>
+          </div>
+        </div>
+        <div class="sandbox-footer"><span class="lock" aria-hidden="true"></span><p>Images and details stay in this browser session.</p></div>
+      </aside>
+    </div>
+    <footer>Prototype for synthetic data. For testing only.</footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,245 @@
+import { compareFaces } from './models.js';
+
+const get = (id) => document.getElementById(id);
+const statuses = {
+  created: 'Awaiting applicant', in_progress: 'In progress', processing: 'Processing',
+  needs_review: 'Needs review', reviewed: 'Review completed', approved: 'Approved', retry_required: 'Retake requested', expired: 'Expired',
+};
+const labels = { match: 'Match', different: 'Difference', unreadable: 'Could not read' };
+let selected = null;
+let workspaceEpoch = 0;
+let selectionEpoch = 0;
+
+async function api(path, options = {}) {
+  const headers = { ...options.headers };
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  const response = await fetch(path, { ...options, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
+  const data = await response.json();
+  if (!response.ok) {
+    const error = new Error(data.error);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+function path(action = '') {
+  return '/v1/checks/' + selected + action;
+}
+
+function message(id, value) {
+  get(id).textContent = value;
+}
+
+function clearDetail() {
+  get('check-detail').hidden = true;
+  get('empty-detail').hidden = false;
+  get('invite-link').hidden = true;
+  get('invitation-url').value = '';
+  get('open-link').removeAttribute('href');
+  get('evidence-id').removeAttribute('src');
+  get('evidence-id-back').removeAttribute('src');
+  get('evidence-selfie').removeAttribute('src');
+  get('review-form').reset();
+  get('runs').replaceChildren();
+  for (const id of ['entered','detail-reference','detail-id','face-outcome','face-recheck','review-note','detail-message']) message(id,'');
+}
+
+function clearInvitation() {
+  get('invite-link').hidden = true;
+  get('invitation-url').value = '';
+  get('open-link').removeAttribute('href');
+}
+
+function showLogin() {
+  workspaceEpoch += 1;
+  selectionEpoch += 1;
+  selected = null;
+  clearDetail();
+  get('checks').replaceChildren();
+  get('operator').hidden = true;
+  get('login').hidden = false;
+  get('create-form').reset();
+  get('login-form').reset();
+  message('tenant-name','');
+  message('list-message','');
+}
+
+function drawRuns(runs) {
+  get('runs').replaceChildren(...runs.map((run) => {
+    const details = document.createElement('details');
+    details.open = run === runs.at(-1);
+    const title = document.createElement('summary');
+    const timestamp = new Date(run.created_at).toLocaleString();
+    title.textContent = (run.kind === 'initial' ? 'Submission OCR' : 'Secondary OCR') + ' · ' + timestamp;
+    const fields = document.createElement('ul');
+    for (const field of run.fields) {
+      const item = document.createElement('li');
+      item.textContent = field.label + ' · ' + labels[field.state] + ' · Entered ' + field.entered + ' · Read ' + (field.extracted || 'Unavailable');
+      fields.append(item);
+    }
+    const raw = document.createElement('pre');
+    raw.textContent = run.extracted_text || 'No text was extracted.';
+    details.append(title,fields,raw);
+    return details;
+  }));
+}
+
+function drawDetail(check) {
+  get('empty-detail').hidden = true;
+  get('check-detail').hidden = false;
+  message('detail-reference',check.customer_reference);
+  message('detail-status',statuses[check.status]);
+  message('detail-id',check.id);
+  get('invite').hidden = check.status !== 'created';
+  if (check.status !== 'created') clearInvitation();
+  get('waiting').hidden = check.status !== 'in_progress';
+  get('evidence').hidden = !check.details;
+
+  if (check.details) {
+    message('entered','Entered ' + check.details.full_name + ' · ' + check.details.birth_date);
+    message('face-outcome',check.details.client_face ? 'Applicant’s browser comparison · ' + check.details.client_face.detail : 'No browser face result was saved.');
+    get('evidence-id').src = path('/photo/document');
+  get('evidence-id-back').src = path('/photo/document-back');
+    get('evidence-selfie').src = path('/photo/selfie');
+  }
+  drawRuns(check.runs);
+  const secondaryFace = check.face_runs.at(-1);
+  message('face-recheck',secondaryFace ? 'Secondary face comparison saved · ' + secondaryFace.result.detail : '');
+  get('review-form').hidden = check.status !== 'needs_review' || !check.runs.some((run) => run.kind === 'secondary');
+  get('review-result').hidden = !check.review;
+  if (check.review) message('review-note',statuses[check.review.decision] + ' · ' + check.review.note);
+}
+
+async function refresh(select = selected) {
+  const workspace = workspaceEpoch;
+  const selection = ++selectionEpoch;
+  if (select !== selected) {
+    clearDetail();
+    selected = select;
+  }
+  const [list,check] = await Promise.all([api('/v1/checks'), select ? api('/v1/checks/' + select) : null]);
+  if (selection !== selectionEpoch || workspace !== workspaceEpoch) return;
+  get('checks').replaceChildren(...list.checks.map((row) => {
+    const entry = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'check-row';
+    if (row.id === selected) button.setAttribute('aria-current','true');
+    const label = document.createElement('strong');
+    label.textContent = row.customer_reference;
+    const status = document.createElement('span');
+    status.textContent = statuses[row.status];
+    button.append(label,status);
+    button.addEventListener('click',() => void refresh(row.id).catch((error) => message('list-message',error.message)));
+    entry.append(button);
+    return entry;
+  }));
+  message('list-message',list.checks.length ? '' : 'No checks yet.');
+  if (check) drawDetail(check);
+}
+
+async function showWorkspace(tenant) {
+  message('tenant-name',tenant.name);
+  get('login').hidden = true;
+  get('operator').hidden = false;
+  await refresh();
+}
+
+function action(button, form, messageId, handler) {
+  const target = form || button;
+  target.addEventListener(form ? 'submit' : 'click',async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    const workspace = workspaceEpoch;
+    const check = selected;
+    message(messageId,'');
+    try {
+      await handler();
+    } catch (error) {
+      if (workspace === workspaceEpoch && check === selected) message(messageId,error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+const login = get('login-form');
+action(login.querySelector('button'),login,'login-message',async () => {
+  const tenant = await api('/api/operator',{method:'POST',body:{key:new FormData(login).get('key')}});
+  login.reset();
+  await showWorkspace(tenant);
+});
+action(get('sign-out'),null,'list-message',async () => {
+  await api('/api/operator/logout',{method:'POST',body:{}});
+  showLogin();
+});
+const create = get('create-form');
+action(create.querySelector('button'),create,'list-message',async () => {
+  const workspace = workspaceEpoch;
+  const check = await api('/v1/checks',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:{customer_reference:new FormData(create).get('reference')}});
+  if (workspace !== workspaceEpoch) return;
+  create.reset();
+  await refresh(check.id);
+});
+action(get('refresh'),null,'list-message',async () => {
+  await refresh();
+});
+action(get('issue'),null,'detail-message',async () => {
+  const check = selected;
+  const workspace = workspaceEpoch;
+  const invite = await api(path('/invitation'),{method:'POST',body:{}});
+  if (selected !== check || workspace !== workspaceEpoch) return;
+  get('invite-link').hidden = false;
+  get('invitation-url').value = invite.url;
+  get('open-link').href = invite.url;
+  message('detail-message','Invitation expires ' + new Date(invite.expires_at).toLocaleString() + '.');
+});
+action(get('copy'),null,'detail-message',async () => {
+  await navigator.clipboard.writeText(get('invitation-url').value);
+  message('detail-message','Link copied.');
+});
+action(get('recheck'),null,'detail-message',async () => {
+  const check = selected;
+  const workspace = workspaceEpoch;
+  message('detail-message','Reading the saved ID photo…');
+  await api(path('/rechecks'),{method:'POST',body:{}});
+  if (selected !== check || workspace !== workspaceEpoch) return;
+  await refresh(check);
+  message('detail-message','Secondary OCR saved.');
+});
+action(get('compare-evidence'),null,'face-recheck',async () => {
+  const check = selected;
+  const workspace = workspaceEpoch;
+  const source = get('evidence-id');
+  const selfie = get('evidence-selfie');
+  const [original, portrait] = [new Image(), new Image()];
+  original.src = source.src;
+  portrait.src = selfie.src;
+  await Promise.all([original.decode(),portrait.decode()]);
+  const show = (value) => {
+    if (selected === check && workspace === workspaceEpoch) message('face-recheck',value);
+  };
+  show('Loading the face comparison model…');
+  const result = await compareFaces(original,portrait,show);
+  if (selected !== check || workspace !== workspaceEpoch) return;
+  await api('/v1/checks/' + check + '/face-rechecks',{method:'POST',body:{face:result}});
+  show('Secondary face comparison saved · ' + result.detail);
+});
+const review = get('review-form');
+action(review.querySelector('button'),review,'detail-message',async () => {
+  const check = selected;
+  const workspace = workspaceEpoch;
+  const data = Object.fromEntries(new FormData(review));
+  await api(path('/review'),{method:'POST',body:data});
+  if (selected !== check || workspace !== workspaceEpoch) return;
+  await refresh(check);
+  message('detail-message','Decision saved.');
+});
+
+try {
+  const tenant = await api('/api/operator');
+  await showWorkspace(tenant);
+} catch {
+  showLogin();
+}

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verification workspace · Proofbench</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/dashboard.css">
+  <script type="module" src="/dashboard.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/dashboard"><span class="brand-icon" aria-hidden="true"></span>Proofbench</a>
+      <nav aria-label="Workspace"><a href="/">Camera demo</a><span class="environment"><span aria-hidden="true"></span> Sandbox</span></nav>
+    </div>
+  </header>
+  <main class="shell dashboard">
+    <div class="intro">
+      <h1>Verification workspace</h1>
+      <p>Create applicant links, inspect submitted evidence, and record secondary verification.</p>
+    </div>
+    <section class="panel login-panel" id="login" hidden aria-labelledby="login-title">
+      <h2 id="login-title">Open your workspace</h2>
+      <p>Use the sandbox operator key shown when Proofbench starts.</p>
+      <form id="login-form">
+        <label>Operator key<input name="key" type="password" autocomplete="off" required></label>
+        <button type="submit" class="primary">Sign in</button>
+      </form>
+      <p role="status" id="login-message"></p>
+    </section>
+    <section id="operator" hidden aria-labelledby="tenant-name">
+      <div class="tenant-bar">
+        <h2 id="tenant-name"></h2>
+        <button class="plain" type="button" id="sign-out">Sign out</button>
+      </div>
+      <div class="dashboard-grid">
+        <section class="panel check-list" aria-labelledby="list-title">
+          <h2 id="list-title">Checks</h2>
+          <form id="create-form">
+            <label>Customer reference<input name="reference" maxlength="80" placeholder="e.g. Demo applicant 001" autocomplete="off" required></label>
+            <div class="controls">
+              <button class="primary" type="submit">Create check</button>
+              <button class="plain" type="button" id="refresh">Refresh</button>
+            </div>
+          </form>
+          <p role="status" id="list-message"></p>
+          <ul id="checks"></ul>
+        </section>
+        <section class="panel detail-panel" aria-labelledby="detail-title">
+          <h2 id="detail-title">Check details</h2>
+          <p id="empty-detail">Select a check to see its invitation or submitted evidence.</p>
+          <div id="check-detail" hidden>
+            <div class="detail-top"><h3 id="detail-reference"></h3><span id="detail-status" class="flag"></span></div>
+            <p class="check-id" id="detail-id"></p>
+            <section id="invite" hidden aria-labelledby="invite-title">
+              <h3 id="invite-title">Applicant invitation</h3>
+              <button class="secondary" type="button" id="issue">Create one-time link</button>
+              <div id="invite-link" hidden>
+                <label>One-time link<input id="invitation-url" readonly></label>
+                <div class="controls">
+                  <button type="button" class="primary" id="copy">Copy link</button>
+                  <a id="open-link" href="/apply" target="_blank" rel="noopener noreferrer">Open applicant flow</a>
+                </div>
+              </div>
+            </section>
+            <p id="waiting" hidden>Waiting for the applicant to submit. Refresh to load saved evidence.</p>
+            <section id="evidence" hidden aria-labelledby="evidence-title">
+              <h3 id="evidence-title">Saved evidence</h3>
+              <p id="entered"></p>
+              <div class="evidence-photos">
+                <figure><img id="evidence-id" alt="Submitted ID photo"><figcaption>ID photo</figcaption></figure>
+                <figure><img id="evidence-id-back" alt="Submitted ID back photo"><figcaption>ID back</figcaption></figure>
+                <figure><img id="evidence-selfie" alt="Submitted selfie"><figcaption>Selfie</figcaption></figure>
+              </div>
+              <p id="face-outcome"></p>
+              <div class="controls">
+                <button type="button" class="secondary" id="recheck">Run secondary OCR</button>
+                <button type="button" class="secondary" id="compare-evidence">Compare saved faces</button>
+              </div>
+              <p id="face-recheck" role="status"></p>
+              <div id="runs"></div>
+            </section>
+            <form id="review-form" hidden>
+              <h3>Record review</h3>
+              <label>Decision<select name="decision" required><option value="" disabled selected>Choose a decision</option><option value="approved">Approve identity check</option><option value="reviewed">Complete review without approval</option><option value="retry_required">Request a retake</option></select></label>
+              <label>Review note<textarea name="note" rows="3" maxlength="500" required></textarea></label>
+              <button class="primary" type="submit">Save decision</button>
+            </form>
+            <section id="review-result" hidden aria-labelledby="review-title">
+              <h3 id="review-title">Recorded decision</h3>
+              <p id="review-note"></p>
+            </section>
+            <p id="detail-message" role="status"></p>
+          </div>
+        </section>
+      </div>
+    </section>
+    <footer>Synthetic records only. Evidence and review outcomes persist on this local server.</footer>
+  </main>
+</body>
+</html>
+
