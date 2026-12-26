@@ -10,6 +10,8 @@ let selected = null;
 let workspaceEpoch = 0;
 let selectionEpoch = 0;
 let reviewDirty = false;
+const openRuns = new Set();
+let runsInitialized = false;
 
 async function api(path, options = {}) {
   const headers = { ...options.headers };
@@ -68,9 +70,18 @@ function showLogin() {
 }
 
 function drawRuns(runs) {
+  if (!runsInitialized) {
+    if (runs.length) openRuns.add(runs.at(-1).created_at + ':' + runs.at(-1).kind);
+    runsInitialized = true;
+  }
   get('runs').replaceChildren(...runs.map((run) => {
     const details = document.createElement('details');
-    details.open = run === runs.at(-1);
+    const runId = run.created_at + ':' + run.kind;
+    details.open = openRuns.has(runId);
+    details.addEventListener('toggle', () => {
+      if (details.open) openRuns.add(runId);
+      else openRuns.delete(runId);
+    });
     const title = document.createElement('summary');
     const timestamp = new Date(run.created_at).toLocaleString();
     title.textContent = (run.kind === 'initial' ? 'Submission OCR' : 'Secondary OCR') + ' · ' + timestamp;
@@ -118,16 +129,21 @@ async function refresh(select = selected) {
   const workspace = workspaceEpoch;
   const selection = ++selectionEpoch;
   if (select !== selected) {
+    openRuns.clear();
+    runsInitialized = false;
     clearDetail();
     selected = select;
   }
   const [list,check] = await Promise.all([api('/v1/checks'), select ? api('/v1/checks/' + select) : null]);
   if (selection !== selectionEpoch || workspace !== workspaceEpoch) return;
+  const focusedId = document.activeElement?.dataset.checkId;
+  const scrollTop = get('checks').scrollTop;
   get('checks').replaceChildren(...list.checks.map((row) => {
     const entry = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'check-row';
+    button.dataset.checkId = row.id;
     if (row.id === selected) button.setAttribute('aria-current','true');
     const label = document.createElement('strong');
     label.textContent = row.customer_reference;
@@ -138,6 +154,8 @@ async function refresh(select = selected) {
     entry.append(button);
     return entry;
   }));
+  get('checks').scrollTop = scrollTop;
+  if (focusedId) [...get('checks').querySelectorAll('[data-check-id]')].find((button) => button.dataset.checkId === focusedId)?.focus();
   message('list-message',list.checks.length ? '' : 'No checks yet.');
   if (check) drawDetail(check);
 }
