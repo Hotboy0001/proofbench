@@ -13,6 +13,7 @@ let selectionEpoch = 0;
 let reviewDirty = false;
 const openRuns = new Set();
 let runsInitialized = false;
+let refreshController;
 
 function path(action = '') {
   return '/v1/checks/' + selected + action;
@@ -114,6 +115,9 @@ function drawDetail(check) {
 
 async function refresh(select = selected) {
   if (select !== selected && reviewDirty && !window.confirm('Discard your unsaved review note?')) return;
+  refreshController?.abort();
+  const controller = new AbortController();
+  refreshController = controller;
   const workspace = workspaceEpoch;
   const selection = ++selectionEpoch;
   if (select !== selected) {
@@ -122,8 +126,18 @@ async function refresh(select = selected) {
     clearDetail();
     selected = select;
   }
-  const [list,check] = await Promise.all([api('/v1/checks'), select ? api('/v1/checks/' + select) : null]);
-  if (selection !== selectionEpoch || workspace !== workspaceEpoch) return;
+  const [listResult, checkResult] = await Promise.allSettled([
+    api('/v1/checks', { signal: controller.signal }),
+    select ? api('/v1/checks/' + select, { signal: controller.signal }) : Promise.resolve(null),
+  ]);
+  if (controller.signal.aborted || selection !== selectionEpoch || workspace !== workspaceEpoch) return;
+  const check = checkResult.status === 'fulfilled' ? checkResult.value : null;
+  if (listResult.status === 'rejected') {
+    message('list-message', listResult.reason.message);
+    if (check) drawDetail(check);
+    return;
+  }
+  const list = listResult.value;
   const focusedId = document.activeElement?.dataset.checkId;
   const scrollTop = get('checks').scrollTop;
   get('checks').replaceChildren(...list.checks.map((row) => {
@@ -146,6 +160,7 @@ async function refresh(select = selected) {
   if (focusedId) [...get('checks').querySelectorAll('[data-check-id]')].find((button) => button.dataset.checkId === focusedId)?.focus();
   message('list-message',list.checks.length ? '' : 'No checks yet.');
   if (check) drawDetail(check);
+  if (checkResult.status === 'rejected') message('detail-status', checkResult.reason.message);
 }
 
 async function showWorkspace(tenant) {
