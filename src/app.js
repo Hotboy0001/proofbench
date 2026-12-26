@@ -431,8 +431,32 @@ function renderResults(face, persisted = false) {
   openStage(3);
 }
 
+function encodeSubmissionPhoto(canvas) {
+  const limit = 4 * 1024 * 1024;
+  for (const quality of [0.94, 0.85, 0.75, 0.65]) {
+    const encoded = canvas.toDataURL('image/jpeg', quality);
+    const bytes = Math.floor((encoded.length - encoded.indexOf(',') - 1) * 3 / 4);
+    if (bytes <= limit) return encoded;
+  }
+  throw new Error('Photo too large. Choose a smaller image or retake it.');
+}
+
 compareButton.addEventListener('click', () => run('selfie', async () => {
   if (sharedCheck) {
+    let encoded;
+    try {
+      encoded = {
+        document: encodeSubmissionPhoto(captured.document),
+        document_back: captured['document-back'] ? encodeSubmissionPhoto(captured['document-back']) : undefined,
+        selfie: encodeSubmissionPhoto(captured.selfie),
+      };
+      if (JSON.stringify({ ...details, ...encoded }).length > 11 * 1024 * 1024) {
+        throw new Error('Photos too large together. Retake them at a lower resolution.');
+      }
+    } catch (error) {
+      setMessage('selfie', error.message);
+      return;
+    }
     let face;
     try {
       face = await compareFaces(captured.document, captured.selfie, (message) => setMessage('selfie', message));
@@ -445,9 +469,7 @@ compareButton.addEventListener('click', () => run('selfie', async () => {
         ...details, syntheticAcknowledged: consent.checked, face,
         regions: regionPicker.selections(),
         barcode: barcodeResult?.structured || {},
-        document: captured.document.toDataURL('image/jpeg', 0.94),
-        document_back: captured['document-back']?.toDataURL('image/jpeg', 0.94),
-        selfie: captured.selfie.toDataURL('image/jpeg', 0.94),
+        ...encoded,
       });
       documentResult = saved;
       for (const [kind, ui] of Object.entries(captures)) {
