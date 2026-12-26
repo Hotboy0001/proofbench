@@ -3,6 +3,7 @@ import { normalizeName, readDocument } from './verification.js';
 import { createRegionPicker } from './region-picker.js';
 import { scanIdBarcode } from './barcode.js';
 import { mergeIdFields } from './id-fields.js';
+import { requestApi } from './shared/api.js';
 
 const sample = { name: 'Avery Morgan', birth: '1995-06-18' };
 const detailsForm = document.querySelector('#details-form');
@@ -49,12 +50,7 @@ const steps = document.querySelector('.steps');
 let applicationEndpoint;
 
 async function applicantApi(suffix = '', data) {
-  const response = await fetch(applicationEndpoint + suffix, data === undefined ? {} : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
-  return result;
+  return requestApi(applicationEndpoint + suffix, data === undefined ? {} : { method: 'POST', body: data });
 }
 
 async function resumeApplication() {

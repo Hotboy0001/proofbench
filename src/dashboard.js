@@ -1,4 +1,5 @@
 import { compareFaces } from './models.js';
+import { requestApi as api } from './shared/api.js';
 
 const get = (id) => document.getElementById(id);
 const statuses = {
@@ -12,19 +13,6 @@ let selectionEpoch = 0;
 let reviewDirty = false;
 const openRuns = new Set();
 let runsInitialized = false;
-
-async function api(path, options = {}) {
-  const headers = { ...options.headers };
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
-  const response = await fetch(path, { ...options, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
-  const data = await response.json();
-  if (!response.ok) {
-    const error = new Error(data.error);
-    error.status = response.status;
-    throw error;
-  }
-  return data;
-}
 
 function path(action = '') {
   return '/v1/checks/' + selected + action;
