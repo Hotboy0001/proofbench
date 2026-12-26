@@ -214,9 +214,18 @@ action(get('issue'),null,'detail-message',async () => {
   const workspace = workspaceEpoch;
   const invite = await api(path('/invitation'),{method:'POST',body:{}});
   if (selected !== check || workspace !== workspaceEpoch) return;
+  let invitationUrl;
+  try {
+    invitationUrl = new URL(invite.url);
+    if (!['http:', 'https:'].includes(invitationUrl.protocol) || invitationUrl.origin !== window.location.origin) throw new Error();
+  } catch {
+    clearInvitation();
+    message('detail-message', 'The invitation link was invalid. Try again.');
+    return;
+  }
   get('invite-link').hidden = false;
-  get('invitation-url').value = invite.url;
-  get('open-link').href = invite.url;
+  get('invitation-url').value = invitationUrl.href;
+  get('open-link').href = invitationUrl.href;
   message('detail-message','Invitation expires ' + new Date(invite.expires_at).toLocaleString() + '.');
 });
 action(get('copy'),null,'detail-message',async () => {
