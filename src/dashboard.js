@@ -9,6 +9,7 @@ const labels = { match: 'Match', different: 'Difference', unreadable: 'Could not
 let selected = null;
 let workspaceEpoch = 0;
 let selectionEpoch = 0;
+let reviewDirty = false;
 
 async function api(path, options = {}) {
   const headers = { ...options.headers };
@@ -41,6 +42,7 @@ function clearDetail() {
   get('evidence-id-back').removeAttribute('src');
   get('evidence-selfie').removeAttribute('src');
   get('review-form').reset();
+  reviewDirty = false;
   get('runs').replaceChildren();
   for (const id of ['entered','detail-reference','detail-id','face-outcome','face-recheck','review-note','detail-message']) message(id,'');
 }
@@ -112,6 +114,7 @@ function drawDetail(check) {
 }
 
 async function refresh(select = selected) {
+  if (select !== selected && reviewDirty && !window.confirm('Discard your unsaved review note?')) return;
   const workspace = workspaceEpoch;
   const selection = ++selectionEpoch;
   if (select !== selected) {
@@ -227,12 +230,14 @@ action(get('compare-evidence'),null,'face-recheck',async () => {
   show('Secondary face comparison saved · ' + result.detail);
 });
 const review = get('review-form');
+review.addEventListener('input', () => { reviewDirty = true; });
 action(review.querySelector('button'),review,'detail-message',async () => {
   const check = selected;
   const workspace = workspaceEpoch;
   const data = Object.fromEntries(new FormData(review));
   await api(path('/review'),{method:'POST',body:data});
   if (selected !== check || workspace !== workspaceEpoch) return;
+  reviewDirty = false;
   await refresh(check);
   message('detail-message','Decision saved.');
 });
