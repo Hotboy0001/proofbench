@@ -1,4 +1,4 @@
-import { cp, copyFile, link, mkdir, readdir, stat, unlink } from 'node:fs/promises';
+import { cp, copyFile, link, mkdir, readdir, rm, stat, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,6 +23,7 @@ async function copy(source, target) {
   }
 }
 
+await rm(dist, { recursive: true, force: true });
 await cp(join(root, 'src'), dist, { recursive: true });
 await Promise.all([
   copy(join(tesseract, 'dist/tesseract.esm.min.js'), 'vendor/tesseract.esm.min.js'),

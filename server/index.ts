@@ -325,6 +325,9 @@ async function serve(request: IncomingMessage, response: ServerResponse) {
   response.writeHead(200, {
     'Content-Type': types[extname(path)] || 'application/octet-stream',
     'Content-Length': file.size,
+    'Cache-Control': extname(path) === '.html' ? 'no-cache'
+      : /\.[a-f0-9]{8,}\./i.test(pathname) ? 'public, max-age=31536000, immutable'
+      : 'public, max-age=86400',
   });
   if (request.method === 'HEAD') {
     response.end();
