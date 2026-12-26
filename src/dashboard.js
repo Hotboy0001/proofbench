@@ -1,5 +1,5 @@
 import { compareFaces } from './models.js';
-import { requestApi as api } from './shared/api.js';
+import { ApiError, requestApi as api } from './shared/api.js';
 
 const get = (id) => document.getElementById(id);
 const statuses = {
@@ -266,6 +266,11 @@ action(review.querySelector('button'),review,'detail-message',async () => {
 try {
   const tenant = await api('/api/operator');
   await showWorkspace(tenant);
-} catch {
-  showLogin();
+} catch (error) {
+  if (error instanceof ApiError && error.status === 401) showLogin();
+  else {
+    get('operator').hidden = true;
+    get('login').hidden = false;
+    message('login-message', 'Could not reach the server. Try refreshing this page.');
+  }
 }
