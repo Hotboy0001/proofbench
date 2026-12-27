@@ -160,7 +160,11 @@ async function refresh(select = selected) {
   if (focusedId) [...get('checks').querySelectorAll('[data-check-id]')].find((button) => button.dataset.checkId === focusedId)?.focus();
   message('list-message',list.checks.length ? '' : 'No checks yet.');
   if (check) drawDetail(check);
-  if (checkResult.status === 'rejected') message('detail-status', checkResult.reason.message);
+  if (checkResult.status === 'rejected') {
+    get('empty-detail').hidden = true;
+    get('check-detail').hidden = false;
+    message('detail-status', checkResult.reason.message);
+  }
 }
 
 async function showWorkspace(tenant) {
