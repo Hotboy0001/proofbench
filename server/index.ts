@@ -9,6 +9,7 @@ import { openBank, RequestError, operatorSeconds, applicantSeconds } from './ban
 import { readImage } from './ocr.ts';
 import { normalizeDate, normalizeName } from '../src/verification.js';
 import { areaKeys, validArea, type Area, type Regions } from '../src/document-ocr.js';
+import { signSandboxResult } from './result-token.ts';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const port = Number(process.env.PROOFBENCH_PORT || 4174);
@@ -244,6 +245,18 @@ async function api(request: IncomingMessage, response: ServerResponse, path: str
     const reference = required(input.customer_reference, 80, 'a synthetic reference');
     const result = await bank.create(tenant.id, reference, key);
     json(response, result.created ? 201 : 200, result.check);
+    return;
+  }
+
+  const resultRoute = path.match(/^\/v1\/checks\/by-reference\/([a-zA-Z0-9_-]{1,80})\/result$/);
+  if (resultRoute && request.method === 'GET') {
+    const key = process.env.PROOFBENCH_RESULT_SIGNING_KEY;
+    if (!key || Buffer.byteLength(key) < 32 || !process.env.PROOFBENCH_RESULT_TENANT_ID ||
+        tenant.id !== process.env.PROOFBENCH_RESULT_TENANT_ID) {
+      throw new RequestError(503, 'Signed results are unavailable for this tenant.');
+    }
+    const check = await bank.latestStatus(tenant.id, resultRoute[1]);
+    json(response, 200, { token: signSandboxResult(key, resultRoute[1], check) });
     return;
   }
 
