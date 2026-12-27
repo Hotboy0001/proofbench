@@ -1,5 +1,7 @@
 import { compareFaces } from './models.js';
 import { ApiError, requestApi as api } from './shared/api.js';
+import { formatTimestamp } from './shared/dates.js';
+import { restoreListFocus, setText } from './shared/dom.js';
 
 const get = (id) => document.getElementById(id);
 const statuses = {
@@ -20,7 +22,7 @@ function path(action = '') {
 }
 
 function message(id, value) {
-  get(id).textContent = value;
+  setText(get(id), value);
 }
 
 function clearDetail() {
@@ -72,7 +74,7 @@ function drawRuns(runs) {
       else openRuns.delete(runId);
     });
     const title = document.createElement('summary');
-    const timestamp = new Date(run.created_at).toLocaleString();
+    const timestamp = formatTimestamp(run.created_at);
     title.textContent = (run.kind === 'initial' ? 'Submission OCR' : 'Secondary OCR') + ' · ' + timestamp;
     const fields = document.createElement('ul');
     for (const field of run.fields) {
@@ -156,8 +158,7 @@ async function refresh(select = selected) {
     entry.append(button);
     return entry;
   }));
-  get('checks').scrollTop = scrollTop;
-  if (focusedId) [...get('checks').querySelectorAll('[data-check-id]')].find((button) => button.dataset.checkId === focusedId)?.focus();
+  restoreListFocus(get('checks'), focusedId, scrollTop);
   message('list-message',list.checks.length ? '' : 'No checks yet.');
   if (check) drawDetail(check);
   if (checkResult.status === 'rejected') {
@@ -230,7 +231,7 @@ action(get('issue'),null,'detail-message',async () => {
   get('invite-link').hidden = false;
   get('invitation-url').value = invitationUrl.href;
   get('open-link').href = invitationUrl.href;
-  message('detail-message','Invitation expires ' + new Date(invite.expires_at).toLocaleString() + '.');
+  message('detail-message','Invitation expires ' + formatTimestamp(invite.expires_at) + '.');
 });
 action(get('copy'),null,'detail-message',async () => {
   await navigator.clipboard.writeText(get('invitation-url').value);
