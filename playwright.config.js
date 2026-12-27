@@ -5,6 +5,7 @@ const baseURL = 'http://127.0.0.1:' + port;
 
 export default defineConfig({
   testDir: './tests',
+  testIgnore: '**/unit/**',
   timeout: 110_000,
   expect: { timeout: 45_000 },
   workers: 1,

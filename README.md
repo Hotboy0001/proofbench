@@ -47,6 +47,7 @@ Use the operator key as a Bearer token.
 npm run typecheck
 npx playwright install chromium
 npm test
+\nnpm run test:unit
 ```
 
 The browser suite uses an isolated in-memory database and synthetic evidence. See [the plan](PLAN.md) for the next milestones and [sample image sources](src/samples/SOURCES.md) for the synthetic portraits.
