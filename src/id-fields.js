@@ -60,10 +60,12 @@ export function mergeIdFields(visual = {}, barcode = {}) {
   const merged = { ...visual };
   for (const [key, incoming] of Object.entries(barcode)) {
     const existing = merged[key];
-    if (existing && existing.value && incoming.value && existing.value.toLowerCase() !== incoming.value.toLowerCase()) {
+    const prior = String(existing?.normalized_value || existing?.value || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+    const next = String(incoming?.normalized_value || incoming?.value || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+    if (prior && next && prior !== next) {
       merged[key] = { ...incoming, status: 'conflict', conflict_with: existing.value };
     } else {
-      merged[key] = { ...existing, ...incoming, status: 'verified' };
+      merged[key] = { ...existing, ...incoming, status: prior && next ? 'agreement' : 'barcode_only' };
     }
   }
   return merged;

@@ -25,13 +25,18 @@ describe('field merge and region bounds', () => {
 
   it('keeps visual fields and upgrades agreeing barcode fields', () => {
     expect(mergeIdFields(visual).postal_code.source).toBe('visual_ocr');
-    expect(mergeIdFields({}, barcode).postal_code.status).toBe('verified');
-    expect(mergeIdFields(visual, barcode).postal_code).toMatchObject({ source: 'barcode', confidence: 99, status: 'verified' });
+    expect(mergeIdFields({}, barcode).postal_code.status).toBe('barcode_only');
+    expect(mergeIdFields(visual, barcode).postal_code).toMatchObject({ source: 'barcode', confidence: 99, status: 'agreement' });
   });
 
   it('marks conflicting sources', () => {
     expect(mergeIdFields(visual, { postal_code: { ...barcode.postal_code, value: '99999' } }).postal_code)
       .toMatchObject({ status: 'conflict', conflict_with: '43213' });
+  });
+
+  it('compares normalized values without treating punctuation as a conflict', () => {
+    expect(mergeIdFields({ expiration_date: { value: '08-27-2027', normalized_value: '2027-08-27' } },
+      { expiration_date: { value: '2027/08/27' } }).expiration_date.status).toBe('agreement');
   });
 
   it('rejects tiny, inverted and out-of-bounds areas', () => {

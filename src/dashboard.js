@@ -2,6 +2,7 @@ import { compareFaces } from './models.js';
 import { ApiError, requestApi as api } from './shared/api.js';
 import { formatTimestamp } from './shared/dates.js';
 import { restoreListFocus, setText } from './shared/dom.js';
+import { mergeIdFields } from './id-fields.js';
 
 const get = (id) => document.getElementById(id);
 const statuses = {
@@ -85,9 +86,43 @@ function drawRuns(runs) {
       item.textContent = field.label + ' · ' + labels[field.state] + ' · Entered ' + field.entered + ' · Read ' + (field.extracted || 'Unavailable');
       fields.append(item);
     }
+    const visual = { ...(run.structured || {}) };
+    for (const field of run.fields) {
+      if (!field.extracted) continue;
+      const key = /birth/i.test(field.label) ? 'date_of_birth' : /name/i.test(field.label) ? 'full_name' : '';
+      if (key) visual[key] = { value: field.extracted, source: 'visual_ocr' };
+    }
+    const barcode = run.reported_barcode || {};
+    const merged = mergeIdFields(visual, barcode);
+    const evidence = document.createElement('section');
+    evidence.className = 'field-evidence';
+    const evidenceTitle = document.createElement('h4');
+    evidenceTitle.textContent = 'Field evidence';
+    const explanation = document.createElement('p');
+    explanation.textContent = 'Barcode values are reported by the applicant’s browser and have not been independently decoded by this server.';
+    const comparison = document.createElement('div');
+    comparison.className = 'field-comparison';
+    for (const [key, field] of Object.entries(merged)) {
+      const row = document.createElement('p');
+      row.className = 'field-comparison-row';
+      const label = key.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+      const ocrValue = visual[key]?.value || 'Unavailable';
+      const barcodeValue = barcode[key]?.value || 'Unavailable';
+      const outcome = field.status === 'conflict' ? 'Conflict — inspect evidence' : field.status === 'agreement'
+        ? 'Values agree; barcode unverified' : barcode[key] ? 'Browser report only' : 'OCR only';
+      row.textContent = label + ' · OCR: ' + ocrValue + ' · Browser barcode: ' + barcodeValue + ' · ' + outcome;
+      if (field.status === 'conflict') row.classList.add('field-conflict');
+      comparison.append(row);
+    }
+    if (!comparison.childElementCount) {
+      const empty = document.createElement('p');
+      empty.textContent = 'No structured fields could be extracted.';
+      comparison.append(empty);
+    }
+    evidence.append(evidenceTitle, explanation, comparison);
     const raw = document.createElement('pre');
     raw.textContent = run.extracted_text || 'No text was extracted.';
-    details.append(title,fields,raw);
+    details.append(title,fields,evidence,raw);
     return details;
   }));
 }

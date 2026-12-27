@@ -39,7 +39,7 @@ type Evidence = {
 };
 type CheckView = Check & { submitted_at: string | null; fields: unknown; client_face: unknown };
 type Login = { id: string; name: string };
-type Run = { text: string; fields: unknown };
+type Run = { text: string; fields: unknown; structured?: unknown; reportedBarcode?: unknown };
 
 const checkSummary = 'id, customer_reference, status, created_at, expires_at';
 const expirable = "status IN ('created','in_progress')";
@@ -130,7 +130,7 @@ export async function openBank(dataDir: string, seedKeys: [string, string]) {
         'SELECT full_name,birth_date,submitted_at,client_face,ocr_regions FROM evidence WHERE check_id = $1', [id],
       )).rows;
       const runs = (await db.query(
-        'SELECT kind,extracted_text,fields,created_at FROM ocr_runs WHERE check_id = $1 ORDER BY created_at,id', [id],
+        'SELECT kind,extracted_text,fields,structured,reported_barcode,created_at FROM ocr_runs WHERE check_id = $1 ORDER BY created_at,id', [id],
       )).rows;
       const face_runs = (await db.query('SELECT result,created_at FROM face_runs WHERE check_id = $1 ORDER BY created_at,id',[id])).rows;
       const [review] = (await db.query('SELECT decision,note,created_at FROM reviews WHERE check_id = $1',[id])).rows;
@@ -197,8 +197,8 @@ export async function openBank(dataDir: string, seedKeys: [string, string]) {
           [id,evidence.full_name,evidence.birth_date,evidence.document_photo,evidence.document_back_photo,evidence.selfie_photo,JSON.stringify(evidence.client_face),JSON.stringify(evidence.ocr_regions)],
         );
         await tx.query(
-          'INSERT INTO ocr_runs (id,check_id,kind,extracted_text,fields) VALUES ($1,$2,$3,$4,$5)',
-          [randomUUID(),id,'initial',run.text,JSON.stringify(run.fields)],
+          'INSERT INTO ocr_runs (id,check_id,kind,extracted_text,fields,structured,reported_barcode) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+          [randomUUID(),id,'initial',run.text,JSON.stringify(run.fields),JSON.stringify(run.structured || {}),JSON.stringify(run.reportedBarcode || {})],
         );
         await tx.query("UPDATE checks SET status = 'needs_review' WHERE id = $1",[id]);
         return run;
@@ -216,8 +216,8 @@ export async function openBank(dataDir: string, seedKeys: [string, string]) {
 
     async recheck(tenant: string, id: string, run: Run) {
       const [row] = (await db.query(
-        'INSERT INTO ocr_runs (id,check_id,kind,extracted_text,fields) SELECT $1,c.id,$4,$5,$6 FROM checks c JOIN evidence e ON c.id = e.check_id WHERE c.tenant_id = $2 AND c.id = $3 RETURNING kind,extracted_text,fields,created_at',
-        [randomUUID(),tenant,id,'secondary',run.text,JSON.stringify(run.fields)],
+        'INSERT INTO ocr_runs (id,check_id,kind,extracted_text,fields,structured) SELECT $1,c.id,$4,$5,$6,$7 FROM checks c JOIN evidence e ON c.id = e.check_id WHERE c.tenant_id = $2 AND c.id = $3 RETURNING kind,extracted_text,fields,structured,reported_barcode,created_at',
+        [randomUUID(),tenant,id,'secondary',run.text,JSON.stringify(run.fields),JSON.stringify(run.structured || {})],
       )).rows;
       if (!row) throw new RequestError(404, 'Evidence not found.');
       return row;

@@ -54,8 +54,13 @@ CREATE TABLE IF NOT EXISTS ocr_runs (
   kind text NOT NULL CHECK (kind IN ('initial','secondary')),
   extracted_text text NOT NULL,
   fields jsonb NOT NULL,
+  structured jsonb NOT NULL DEFAULT '{}',
+  reported_barcode jsonb NOT NULL DEFAULT '{}',
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE ocr_runs ADD COLUMN IF NOT EXISTS structured jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE ocr_runs ADD COLUMN IF NOT EXISTS reported_barcode jsonb NOT NULL DEFAULT '{}';
 
 CREATE TABLE IF NOT EXISTS face_runs (
   id uuid PRIMARY KEY,

@@ -58,6 +58,8 @@ async function reviewEvidence({ page, context, request, baseURL }, testInfo, dec
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByRole('heading', { name: 'Saved evidence' })).toBeVisible();
   await expect(page.locator('#entered')).toContainText(name);
+  await expect(page.locator('.field-evidence').first()).toContainText('Full Name · OCR: Avery Morgan');
+  await expect(page.locator('.field-evidence').first()).toContainText('Browser barcode: Unavailable');
   await expect(page.getByAltText('Submitted ID photo')).toBeVisible();
   await expect(page.getByAltText('Submitted selfie')).toBeVisible();
   const ownPhoto = await request.get('/v1/checks/' + id + '/photo/document', { headers: juniper });

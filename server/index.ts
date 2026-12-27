@@ -148,15 +148,22 @@ async function withOcr(input: Uint8Array, details: {name: string; birth: string}
   }
 }
 
-function barcodeAudit(value: unknown) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
-  const rows = Object.entries(value as Record<string, unknown>).flatMap(([key, item]) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
+const barcodeKeys = new Set(['full_name','date_of_birth','document_number','address_line_1','city','issuing_state','postal_code','country','expiration_date','issue_date']);
+
+function reportedBarcode(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const fields: Record<string, {value: string; source: string}> = {};
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    if (!barcodeKeys.has(key)) continue;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
     const field = item as Record<string, unknown>;
-    return typeof field.value === 'string' && field.value.length <= 160
-      ? [key.replaceAll('_', ' ') + ': ' + field.value + ' (barcode)'] : [];
-  });
-  return rows.length ? '\n\nBarcode fields\n' + rows.join('\n') : '';
+    if (typeof field.value !== 'string') continue;
+    const cleaned = field.value.trim();
+    if (cleaned && cleaned.length <= 160 && !/[\x00-\x1f\x7f]/.test(cleaned)) {
+      fields[key] = { value: cleaned, source: 'browser_reported_barcode' };
+    }
+  }
+  return fields;
 }
 
 async function applicantApi(request: IncomingMessage, response: ServerResponse, id: string, action: string) {
@@ -191,7 +198,8 @@ async function applicantApi(request: IncomingMessage, response: ServerResponse, 
     ]);
     const regions = parseRegions(input.regions);
     const ocrRun = await withOcr(document, { name, birth }, regions);
-    const run = { ...ocrRun, text: ocrRun.text + barcodeAudit(input.barcode) };
+    const barcode = documentBack ? reportedBarcode(input.barcode) : {};
+    const run = { ...ocrRun, reportedBarcode: barcode };
     const face = reportedFace(input.face);
     await bank.submit(id, token, {
       full_name: name, birth_date: birth, document_photo: document, document_back_photo: documentBack,
