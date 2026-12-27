@@ -16,6 +16,8 @@ let reviewDirty = false;
 const openRuns = new Set();
 let runsInitialized = false;
 let refreshController;
+let refreshPending = false;
+const pollIntervalMs = 30_000;
 
 function path(action = '') {
   return '/v1/checks/' + selected + action;
@@ -121,6 +123,7 @@ async function refresh(select = selected) {
   refreshController?.abort();
   const controller = new AbortController();
   refreshController = controller;
+  refreshPending = true;
   const workspace = workspaceEpoch;
   const selection = ++selectionEpoch;
   if (select !== selected) {
@@ -133,6 +136,7 @@ async function refresh(select = selected) {
     api('/v1/checks', { signal: controller.signal }),
     select ? api('/v1/checks/' + select, { signal: controller.signal }) : Promise.resolve(null),
   ]);
+  if (refreshController === controller) refreshPending = false;
   if (controller.signal.aborted || selection !== selectionEpoch || workspace !== workspaceEpoch) return;
   const check = checkResult.status === 'fulfilled' ? checkResult.value : null;
   if (listResult.status === 'rejected') {
@@ -291,3 +295,14 @@ try {
     message('login-message', 'Could not reach the server. Try refreshing this page.');
   }
 }
+
+setInterval(() => {
+  if (!document.hidden && !get('operator').hidden && !refreshPending) {
+    void refresh().catch((error) => message('list-message', error.message));
+  }
+}, pollIntervalMs);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !get('operator').hidden && !refreshPending) {
+    void refresh().catch((error) => message('list-message', error.message));
+  }
+});
