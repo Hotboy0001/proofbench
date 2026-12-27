@@ -50,7 +50,9 @@ const steps = document.querySelector('.steps');
 let applicationEndpoint;
 
 async function applicantApi(suffix = '', data) {
-  return requestApi(applicationEndpoint + suffix, data === undefined ? {} : { method: 'POST', body: data });
+  return requestApi(applicationEndpoint + suffix, data === undefined ? {} : {
+    method: 'POST', body: data, timeoutMs: suffix === '/submission' ? 120_000 : 15_000,
+  });
 }
 
 async function resumeApplication() {

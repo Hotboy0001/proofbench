@@ -8,10 +8,10 @@ export class ApiError extends Error {
 }
 
 export async function requestApi(path, options = {}) {
-  const { signal, body, ...rest } = options;
+  const { signal, body, timeoutMs = 15_000, ...rest } = options;
   const headers = { ...options.headers };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const timeout = AbortSignal.timeout(15_000);
+  const timeout = AbortSignal.timeout(timeoutMs);
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let response;
   try {

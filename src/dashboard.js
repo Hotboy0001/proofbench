@@ -236,7 +236,7 @@ action(get('recheck'),null,'detail-message',async () => {
   const check = selected;
   const workspace = workspaceEpoch;
   message('detail-message','Reading the saved ID photo…');
-  await api(path('/rechecks'),{method:'POST',body:{}});
+  await api(path('/rechecks'),{method:'POST',body:{},timeoutMs:120_000});
   if (selected !== check || workspace !== workspaceEpoch) return;
   await refresh(check);
   message('detail-message','Secondary OCR saved.');
