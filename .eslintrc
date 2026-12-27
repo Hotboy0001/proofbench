@@ -13,6 +13,12 @@
   },
   "ignorePatterns": ["dist/", "node_modules/", ".proofbench/", "test-results/"],
   "rules": {
+    "no-restricted-syntax": [
+      "error",
+      { "selector": "MemberExpression[property.name='innerHTML']", "message": "Use textContent and DOM construction." },
+      { "selector": "MemberExpression[property.name='outerHTML']", "message": "Use textContent and DOM construction." },
+      { "selector": "CallExpression[callee.property.name='insertAdjacentHTML']", "message": "Use DOM construction." }
+    ],
     "no-debugger": "error",
     "no-constant-condition": "error",
     "no-unused-vars": "off",
