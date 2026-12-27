@@ -58,6 +58,7 @@ function showLogin() {
   get('login-form').reset();
   message('tenant-name','');
   message('list-message','');
+  get('login-title').focus();
 }
 
 function drawRuns(runs) {
@@ -161,6 +162,7 @@ async function refresh(select = selected) {
   restoreListFocus(get('checks'), focusedId, scrollTop);
   message('list-message',list.checks.length ? '' : 'No checks yet.');
   if (check) drawDetail(check);
+  if (check && select !== null && focusedId && focusedId !== select) get('detail-title').focus();
   if (checkResult.status === 'rejected') {
     get('empty-detail').hidden = true;
     get('check-detail').hidden = false;
@@ -172,6 +174,7 @@ async function showWorkspace(tenant) {
   message('tenant-name',tenant.name);
   get('login').hidden = true;
   get('operator').hidden = false;
+  get('tenant-name').focus();
   await refresh();
 }
 

@@ -348,7 +348,7 @@ async function readId() {
   setMessage('document', 'Finding the card and reading the name and date of birth…');
   try {
     documentResult = await checkDocument(captured.document, details, (message) => {
-      setMessage('document', message);
+      if (!/^Reading ID text… \d+%$/.test(message)) setMessage('document', message);
     }, regionPicker.selections());
     documentResult = mergeBarcodeResult(documentResult, barcodeResult);
   } catch {

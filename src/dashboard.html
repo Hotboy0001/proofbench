@@ -22,7 +22,7 @@
       <p>Create applicant links, inspect submitted evidence, and record secondary verification.</p>
     </div>
     <section class="panel login-panel" id="login" hidden aria-labelledby="login-title">
-      <h2 id="login-title">Open your workspace</h2>
+      <h2 id="login-title" tabindex="-1">Open your workspace</h2>
       <p>Use the sandbox operator key shown when Proofbench starts.</p>
       <form id="login-form">
         <label>Operator key<input name="key" type="password" autocomplete="off" required></label>
@@ -32,7 +32,7 @@
     </section>
     <section id="operator" hidden aria-labelledby="tenant-name">
       <div class="tenant-bar">
-        <h2 id="tenant-name"></h2>
+        <h2 id="tenant-name" tabindex="-1"></h2>
         <button class="plain" type="button" id="sign-out">Sign out</button>
       </div>
       <div class="dashboard-grid">
@@ -49,7 +49,7 @@
           <ul id="checks"></ul>
         </section>
         <section class="panel detail-panel" aria-labelledby="detail-title">
-          <h2 id="detail-title">Check details</h2>
+          <h2 id="detail-title" tabindex="-1">Check details</h2>
           <p id="empty-detail">Select a check to see its invitation or submitted evidence.</p>
           <div id="check-detail" hidden>
             <div class="detail-top"><h3 id="detail-reference"></h3><span id="detail-status" class="flag"></span></div>
