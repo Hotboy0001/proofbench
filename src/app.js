@@ -2,7 +2,7 @@ import { checkDocument, compareFaces } from './models.js';
 import { normalizeName, readDocument } from './verification.js';
 import { createRegionPicker } from './region-picker.js';
 import { scanIdBarcode } from './barcode.js';
-import { mergeIdFields } from './id-fields.js';
+import { mergeBarcodeResult } from './applicant/ocr-flow.js';
 import { requestApi } from './shared/api.js';
 
 const sample = { name: 'Avery Morgan', birth: '1995-06-18' };
@@ -207,17 +207,7 @@ async function savePhoto(kind, canvas) {
   } else if (kind === 'document-back') {
     setMessage(kind, 'Reading the ID barcode…');
     barcodeResult = await scanIdBarcode(canvas);
-    if (documentResult && Object.keys(barcodeResult.structured).length) {
-      const structured = mergeIdFields(documentResult.structured || {}, barcodeResult.structured);
-      const barcodeText = 'Barcode fields\n' + Object.entries(barcodeResult.structured)
-        .map(([key, field]) => key.replaceAll('_', ' ') + ': ' + field.value + ' (barcode)')
-        .join('\n');
-      const conflicts = Object.entries(structured).filter(([, field]) => field.status === 'conflict');
-      const conflictText = conflicts.length
-        ? '\n\nCross-source conflicts\n' + conflicts.map(([key, field]) => key.replaceAll('_', ' ') + ': barcode ' + field.value + ' vs OCR ' + field.conflict_with).join('\n')
-        : '';
-      documentResult = { ...documentResult, structured, text: documentResult.text + '\n\n' + barcodeText + conflictText };
-    }
+    if (documentResult) documentResult = mergeBarcodeResult(documentResult, barcodeResult);
     setMessage(kind, barcodeResult.detail);
   }
   refreshControls();
@@ -360,17 +350,7 @@ async function readId() {
     documentResult = await checkDocument(captured.document, details, (message) => {
       setMessage('document', message);
     }, regionPicker.selections());
-    if (barcodeResult?.structured && Object.keys(barcodeResult.structured).length) {
-      const structured = mergeIdFields(documentResult.structured || {}, barcodeResult.structured);
-      const conflicts = Object.entries(structured).filter(([, field]) => field.status === 'conflict');
-      documentResult = {
-        ...documentResult,
-        structured,
-        text: documentResult.text + '\n\nBarcode fields\n' + Object.entries(barcodeResult.structured)
-          .map(([key, field]) => key.replaceAll('_', ' ') + ': ' + field.value + ' (barcode)').join('\n')
-          + (conflicts.length ? '\n\nCross-source conflicts\n' + conflicts.map(([key, field]) => key.replaceAll('_', ' ') + ': barcode ' + field.value + ' vs OCR ' + field.conflict_with).join('\n') : ''),
-      };
-    }
+    documentResult = mergeBarcodeResult(documentResult, barcodeResult);
   } catch {
     documentResult = { text: '', fields: fallback };
   }
