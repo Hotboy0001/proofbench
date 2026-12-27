@@ -51,3 +51,7 @@ npm test
 ```
 
 The browser suite uses an isolated in-memory database and synthetic evidence. See [the plan](PLAN.md) for the next milestones and [sample image sources](src/samples/SOURCES.md) for the synthetic portraits.
+
+## Frontend follow-up
+
+The frontend improvement pass still needs checked JavaScript types, axe accessibility scans, and incremental state consolidation. Face inference in a worker, Blob-based preview encoding, and model-worker caching need browser compatibility validation before release. Dashboard filtering and a fast mocked test split remain planned. The region picker already supports touch dragging with `touch-action: none`; its canvas now references the marked-area status text. A framework or bundler migration can be considered in a later pass.
