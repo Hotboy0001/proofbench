@@ -1,13 +1,19 @@
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 
 // A deliberately narrow, synthetic-only hosting probe. It accepts no uploads.
 const key = process.env.PROOFBENCH_BENCHMARK_KEY ?? '';
 const url = process.env.PROOFBENCH_BENCHMARK_DATABASE_URL;
 if (Buffer.byteLength(key) < 32 || !url) throw new Error('Benchmark key and database URL are required.');
-const sql = postgres(url, { max: 1, prepare: false, connect_timeout: 10, idle_timeout: 10, ssl: 'verify-full' });
+// Supabase's pooler uses its project CA. Keep certificate and hostname verification enabled.
+const ca = readFileSync(new URL('./supabase-pooler-ca.pem', import.meta.url), 'utf8');
+const sql = postgres(url, {
+  max: 1, prepare: false, connect_timeout: 10, idle_timeout: 10,
+  ssl: { ca, rejectUnauthorized: true },
+});
 const digest = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
 const expected = createHash('sha256').update(key).digest();
 const started = Date.now();
