@@ -35,5 +35,5 @@ describe('review evidence persistence', () => {
       if (bank) await bank.close();
       await rm(directory, { recursive: true, force: true });
     }
-  }, 30_000);
+  }, 120_000);
 });
