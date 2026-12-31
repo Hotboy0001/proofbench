@@ -31,6 +31,7 @@ const server = createServer(async (request, response) => {
   }
   if (busy) return reply(503, { error: 'Benchmark already running' });
   busy = true;
+  let stage = 'read-persisted-evidence';
   try {
     const reopen = request.url === '/benchmark/reopen';
     let document: Buffer;
@@ -45,17 +46,21 @@ const server = createServer(async (request, response) => {
       document = row.document;
       selfie = row.selfie;
     } else {
+      stage = 'read-synthetic-fixtures';
       document = await readFile(new URL('../src/samples/avery-id.jpg', import.meta.url));
       selfie = await readFile(new URL('../src/samples/avery-selfie-v2.jpg', import.meta.url));
       const fingerprint = digest(Buffer.concat([document, selfie]));
+      stage = 'write-synthetic-evidence';
       await sql.unsafe(
         'insert into proofbench_benchmark.evidence (id, document, selfie, fingerprint) values ($1,$2,$3,$4) on conflict (id) do update set document=excluded.document, selfie=excluded.selfie, fingerprint=excluded.fingerprint',
         ['synthetic-v1', document, selfie, fingerprint],
       );
     }
+    stage = 'load-ocr';
     const { readImage } = await import('./ocr.ts');
     const runs = [];
     for (const kind of ['initial', 'secondary']) {
+      stage = kind + '-ocr';
       const before = Date.now();
       const result = await readImage(document, { name: 'Avery Morgan', birth: '1990-04-12' });
       runs.push({ kind, elapsedMs: Date.now() - before, hasText: Boolean(result.text), fieldCount: Object.keys(result.fields).length });
@@ -63,7 +68,10 @@ const server = createServer(async (request, response) => {
     reply(200, { synthetic: true, reopened: reopen, fingerprint: digest(Buffer.concat([document, selfie])),
       uptimeMs: Date.now() - started, peakRssKiB: process.resourceUsage().maxRSS, runs });
   } catch (error) {
-    console.error('Benchmark failed:', error instanceof Error ? error.name : 'UnknownError');
+    // Do not log messages, URLs, query parameters, or credentials.
+    const rawCode = (error as { code?: unknown } | null)?.code;
+    const code = typeof rawCode === 'string' && /^[A-Z0-9_]{2,64}$/.test(rawCode) ? rawCode : 'unknown';
+    console.error('Benchmark diagnostic:', JSON.stringify({ stage, code }));
     reply(503, { error: 'Benchmark failed' });
   } finally {
     busy = false;
