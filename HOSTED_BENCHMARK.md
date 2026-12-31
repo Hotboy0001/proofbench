@@ -24,3 +24,8 @@ selects the free plan. Do not deploy the local `npm start` server publicly.
 
 The probe stores only the repository's built-in synthetic sample images. Its
 database table is for the benchmark alone and is not the final evidence store.
+
+The service also runs the probe automatically on startup. The first startup
+persists the fixtures and logs `mode: initial`. A later restart reads the same
+evidence and logs `mode: reopen`. Inspect Render's Logs for the results. The
+bearer secret stays inside the service.

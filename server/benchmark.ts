@@ -69,5 +69,22 @@ const server = createServer(async (request, response) => {
     busy = false;
   }
 });
-server.listen(Number(process.env.PORT ?? 4175), '0.0.0.0');
+server.listen(Number(process.env.PORT ?? 4175), '0.0.0.0', () => {
+  // Keep the bearer secret inside Render during the startup probe.
+  const address = server.address();
+  if (!address || typeof address === 'string') return;
+  const call = (path: string) => fetch('http://127.0.0.1:' + address.port + path, {
+    method: 'POST', headers: { authorization: 'Bearer ' + key },
+  });
+  void (async () => {
+    let result = await call('/benchmark/reopen');
+    let mode = 'reopen';
+    if (result.status === 409) {
+      mode = 'initial';
+      result = await call('/benchmark/run');
+    }
+    if (!result.ok) throw new Error('Benchmark returned ' + result.status);
+    console.log('Synthetic hosting benchmark:', JSON.stringify({ mode, ...await result.json() }));
+  })().catch(error => console.error('Synthetic hosting benchmark failed:', error instanceof Error ? error.message : 'Unknown error'));
+});
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close(() => { void sql.end(); }));
