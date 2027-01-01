@@ -14,7 +14,8 @@ a { color: var(--green); font-weight: 650; }
 .login-story > p:not(.login-context) { max-width: 33rem; margin-top: 25px; color: var(--muted); font-size: 1.08rem; }
 .login-sequence { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; max-width: 35rem; margin-top: 52px; padding-top: 18px; border-top: 1px solid var(--hairline); color: var(--muted); font-size: .82rem; font-weight: 650; }
 .login-sequence span[aria-hidden] { color: var(--green); }
-.login-panel.panel { width: 100%; padding: clamp(24px, 3.2vw, 42px); background: var(--glass-solid); border: 1px solid var(--glass-border); box-shadow: var(--glass-elevation); }
+.login-panel.panel { width: 100%; padding: clamp(24px, 3.2vw, 42px); background: var(--glass-solid); border: 1px solid var(--hairline); box-shadow: var(--glass-elevation); transition: box-shadow var(--motion-fast) var(--motion-ease); }
+.login-panel.panel:focus-within { box-shadow: 0 20px 48px rgba(24, 48, 32, .11), var(--glass-rim); }
 .login-panel h2 { margin-top: 18px; font-size: clamp(1.85rem, 2.5vw, 2.3rem); line-height: 1.12; letter-spacing: -.045em; }
 #login-title:focus { outline: none; }
 .login-panel > p:not(.login-panel-context, #login-message) { margin-top: 10px; color: var(--muted); }
@@ -28,10 +29,16 @@ a { color: var(--green); font-weight: 650; }
 .login-submit { width: 100%; min-height: 50px; margin-top: 27px; }
 #login-message:not(:empty) { margin-top: 15px; padding: 10px 12px; border-left: 3px solid #963c2e; background: #fff6f2; color: #7e3025; font-size: .9rem; }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .login-panel.panel { background: var(--glass-tint); backdrop-filter: blur(var(--glass-blur)); -webkit-backdrop-filter: blur(var(--glass-blur)); }
+  .login-panel.panel { border: 1px solid transparent; background: var(--glass-fill) padding-box, var(--glass-edge) border-box; backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .login-panel.panel { background: var(--glass-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .login-panel.panel { background: var(--glass-solid); border: 1px solid var(--hairline); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-panel.panel { transition: none; }
 }
 .dashboard-grid h2 { font-size: 1.45rem; letter-spacing: -.035em; }
 .tenant-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }

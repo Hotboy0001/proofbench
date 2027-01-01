@@ -32,15 +32,25 @@ test('login shell fits a narrow viewport and reduced motion', async ({ page }, t
   await expect(page.getByRole('heading', { name: 'Verification workspace', exact: true })).toBeHidden();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBe(false);
+  const mobileBlur = await page.locator('.login-panel').evaluate((panel) => getComputedStyle(panel).backdropFilter);
+  expect(mobileBlur).toContain('blur(10px)');
   const transition = await page.getByRole('button', { name: 'Sign in' }).evaluate((button) => getComputedStyle(button).transitionDuration);
   expect(transition).toBe('0s');
   await page.screenshot({ path: testInfo.outputPath('login-mobile.png'), fullPage: true });
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
 
 test('desktop shell keeps reviewer panels solid', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/dashboard');
   await expect(page.getByRole('heading', { name: 'Open your workspace' })).toBeVisible();
+  const glass = await page.evaluate(() => ({
+    header: getComputedStyle(document.querySelector('.site-header')).backdropFilter,
+    entry: getComputedStyle(document.querySelector('.login-panel')).backdropFilter,
+  }));
+  expect(glass.header).toContain('blur(18px)');
+  expect(glass.entry).toContain('blur(18px)');
   await page.screenshot({ path: testInfo.outputPath('login-desktop.png'), fullPage: true });
   await page.getByLabel('Operator key').fill('synthetic-test-juniper-key');
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -52,4 +62,18 @@ test('desktop shell keeps reviewer panels solid', async ({ page }, testInfo) => 
   expect(panelStyle.background).toBe('rgb(255, 255, 255)');
   expect(panelStyle.blur).toBe('none');
   await page.screenshot({ path: testInfo.outputPath('workspace-desktop.png'), fullPage: true });
+});
+
+test('reduced transparency keeps chrome and login panel solid', async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+  });
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'Open your workspace' })).toBeVisible();
+  const surfaces = await page.evaluate(() => ({
+    header: getComputedStyle(document.querySelector('.site-header')).backdropFilter,
+    entry: getComputedStyle(document.querySelector('.login-panel')).backdropFilter,
+  }));
+  expect(surfaces).toEqual({ header: 'none', entry: 'none' });
 });

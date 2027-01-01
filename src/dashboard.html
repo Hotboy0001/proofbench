@@ -29,14 +29,14 @@
       <div class="login-panel panel">
         <p class="login-panel-context">Operator access</p>
         <h2 id="login-title" tabindex="-1">Open your workspace</h2>
-        <p>Enter the sandbox operator key shown when Proofbench starts.</p>
+        <p>Enter your sandbox operator key to review synthetic checks.</p>
         <form id="login-form">
           <label for="operator-key">Operator key</label>
           <div class="key-field">
             <input id="operator-key" name="key" type="password" autocomplete="off" aria-describedby="key-help login-message" required>
             <button id="toggle-operator-key" class="key-toggle" type="button" aria-label="Show key" aria-pressed="false">Show</button>
           </div>
-          <p id="key-help" class="field-help">This key opens your tenant’s synthetic checks.</p>
+          <p id="key-help" class="field-help">Access is limited to your tenant’s synthetic checks.</p>
           <button type="submit" class="primary login-submit" data-busy-label="Signing in…">Sign in</button>
         </form>
         <p role="alert" aria-live="polite" id="login-message"></p>
