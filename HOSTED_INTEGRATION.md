@@ -17,17 +17,19 @@ generated test documents have no authenticity or liveness guarantees.
    to that bucket and `auth.uid()`. Use `server/storage-policy.example.sql` after
    replacing its UUID placeholder. Check that no other permissive policies grant
    wider access. Keep its email and password in Render secrets.
-3. Configure the existing free Render service with start command
-   `node server/hosted.ts`. Set `PROOFBENCH_PUBLIC_ORIGIN` to its exact HTTPS
-   origin and `PROOFBENCH_HOUSINGBRIDGE_RETURN_URL` to the staging site's
-   `/pilot/verification` URL. Set `PROOFBENCH_DATABASE_URL`,
+3. Create the `proofbench-housingbridge-staging` Free web service from
+   `render.yaml` on the `staging-hosted-benchmark` branch. Keep the separate
+   `proofbench-synthetic-benchmark` service unchanged. The hosted service uses
+   Render's external hostname for its HTTPS origin and starts with
+   `node server/hosted.ts`. Set `PROOFBENCH_DATABASE_URL`,
    `PROOFBENCH_SUPABASE_URL`, `PROOFBENCH_SUPABASE_PUBLISHABLE_KEY`,
    `PROOFBENCH_STORAGE_USER_EMAIL`, `PROOFBENCH_STORAGE_USER_PASSWORD`.
 4. Generate three independent random secrets (at least 32 bytes each) for
    `PROOFBENCH_SERVICE_KEY`, `PROOFBENCH_RESULT_SIGNING_KEY`, and
    `PROOFBENCH_REVIEW_SSO_KEY`. Set the corresponding server-only HousingBridge
    values as documented in its `docs/HOSTED_PROOFBENCH.md`. Never use a service-role key.
-5. Deploy the matching branches only after the HousingBridge migration and
+5. Set `HB_PROOFBENCH_HOSTED_ORIGIN` in HousingBridge to the new service's
+   exact HTTPS origin. Deploy the matching branches only after the HousingBridge migration and
    environment are ready. Test sign-in, draft saving, start/resume, review,
    retake, approval, and simulated submission with synthetic presets.
 
@@ -38,5 +40,6 @@ decision records are removed after 90 days. Cleanup runs on startup and hourly
 while awake, with retries after failures. Free hosting pauses can delay deletion
 until the service resumes. Disable the integration if retention cannot be met.
 
-The benchmark service remains available by restoring its original start command.
-Do not expose the local operator dashboard or configure real applicant data.
+The benchmark service stays separate. The hosted entry page uses the Proofbench
+glass shell, while evidence and review forms stay solid. It does not expose the
+local operator-key dashboard or accept real applicant data.

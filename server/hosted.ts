@@ -7,7 +7,9 @@ import { documentImage } from './hosted-fixtures.ts';
 import { createEvidenceStorage } from './hosted-storage.ts';
 import { isPreset, isReference, isRevision, presets, signClaim, verifyClaim, type Preset } from './hosted-contract.ts';
 
-const origin = process.env.PROOFBENCH_PUBLIC_ORIGIN ?? '';
+const origin = process.env.RENDER_EXTERNAL_HOSTNAME
+  ? 'https://' + process.env.RENDER_EXTERNAL_HOSTNAME
+  : process.env.PROOFBENCH_PUBLIC_ORIGIN ?? '';
 const returnUrl = process.env.PROOFBENCH_HOUSINGBRIDGE_RETURN_URL ?? '';
 const database = process.env.PROOFBENCH_DATABASE_URL ?? '';
 const serviceKey = process.env.PROOFBENCH_SERVICE_KEY ?? '';
@@ -18,6 +20,8 @@ if (!/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(origin) ||
     [serviceKey, resultKey, ssoKey].some(key => Buffer.byteLength(key) < 32) ||
     new Set([serviceKey, resultKey, ssoKey]).size !== 3) throw new Error('Hosted configuration is incomplete');
 const ca = readFileSync(new URL('./supabase-pooler-ca.pem', import.meta.url), 'utf8');
+const sharedCss = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+const hostedCss = readFileSync(new URL('../src/hosted.css', import.meta.url), 'utf8');
 const sql = postgres(database, { max: 2, prepare: false, connect_timeout: 10, ssl: { ca, rejectUnauthorized: true } });
 function transaction<T>(work: (tx: typeof sql) => Promise<T>): Promise<T> {
   // postgres.js omits the callable signature from TransactionSql's declaration.
@@ -57,9 +61,9 @@ function json(res: ServerResponse, status: number, data: unknown) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(data));
 }
-function html(res: ServerResponse, title: string, content: string) {
+function html(res: ServerResponse, title: string, content: string, entry = false) {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Proofbench</title><link rel="stylesheet" href="/style.css"><script src="/client.js" defer></script><main><p>Proofbench · Synthetic staging</p><h1>${title}</h1>${content}<p id="message" role="status"></p></main></html>`);
+  res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Proofbench</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/hosted.css"><script src="/client.js" defer></script><header class="site-header"><div class="header-inner"><a class="brand" href="/"><span class="brand-icon" aria-hidden="true"></span>Proofbench</a><span class="environment"><span aria-hidden="true"></span>Synthetic staging</span></div></header><main class="shell hosted${entry ? ' hosted-entry' : ''}"><div class="hosted-context"><p class="hosted-caption">Identity verification sandbox</p><h1>${title}</h1><p>Use fictional details and synthetic evidence only.</p></div><section class="panel hosted-panel">${content}<p id="message" role="status"></p></section></main>`);
 }
 async function reviewer(req: IncomingMessage) {
   const token = cookie(req, 'pb_review');
@@ -139,6 +143,7 @@ const server = createServer(async (req, res) => {
   const path = (req.url ?? '').split('?')[0];
   try {
     if (req.method === 'GET' && path === '/health') return json(res, 200, { ready: true });
+    if (req.method === 'GET' && path === '/') return html(res, 'Proofbench staging', `<p>Start or resume a synthetic check from HousingBridge.</p><a class="hosted-action" href="${returnUrl}">Open HousingBridge staging</a>`, true);
     if (path.startsWith('/v2/')) {
       const { timingSafeEqual } = await import('node:crypto');
       const authorization = req.headers.authorization ?? '';
@@ -172,9 +177,9 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/javascript' });
       return res.end(`const token=location.hash.slice(1); if(token){history.replaceState(null,'',location.pathname); fetch(location.pathname==='/review'?'/browser/sso':'/browser/exchange',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})}).then(r=>{if(!r.ok)throw Error();location.reload()}).catch(()=>document.querySelector('#message').textContent='This link expired. Return to HousingBridge and try again.')} document.querySelectorAll('form').forEach(f=>f.addEventListener('submit',async e=>{e.preventDefault();try{const data=Object.fromEntries(new FormData(f));const r=await fetch(f.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});if(!r.ok)throw Error();if(f.getAttribute('action')==='/browser/decision')location.assign('/review');else location.reload()}catch{document.querySelector('#message').textContent='Could not complete this step. Refresh and try again.'}}));`);
     }
-    if (req.method === 'GET' && path === '/style.css') {
+    if (req.method === 'GET' && ['/styles.css','/hosted.css'].includes(path)) {
       res.writeHead(200, { 'Content-Type': 'text/css' });
-      return res.end('body{font:16px system-ui;background:#f3f1eb;color:#20312b}main{max-width:760px;margin:3rem auto;padding:1rem}section,form{background:white;padding:1rem;margin:1rem 0;border:1px solid #cbd5cf;border-radius:8px}button,select,a{font:inherit;padding:.65rem}button{background:#245b48;color:white;border:0;border-radius:5px}img{max-width:100%;height:auto}');
+      return res.end(path === '/styles.css' ? sharedCss : hostedCss);
     }
     if (req.method === 'POST' && path === '/browser/exchange') {
       const input = await body(req);
@@ -193,12 +198,12 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ready: true });
     }
     if (req.method === 'GET' && path === '/apply') {
-      if (!cookie(req, 'pb_apply')) return html(res, 'Open your verification link', '<p>Return to HousingBridge to start or resume your check.</p>');
+      if (!cookie(req, 'pb_apply')) return html(res, 'Open your verification link', `<p>Return to HousingBridge to start or resume your check.</p><a href="${returnUrl}">Open HousingBridge staging</a>`, true);
       let check: Check;
       try { check = await applicant(req); } catch (error) {
         if (!(error instanceof Failure) || error.status !== 401) throw error;
         setCookie(res, 'pb_apply', '', 0);
-        return html(res, 'Open your verification link', '<p>Return to HousingBridge to start or resume your check.</p>');
+        return html(res, 'Open your verification link', `<p>Return to HousingBridge to start or resume your check.</p><a href="${returnUrl}">Open HousingBridge staging</a>`, true);
       }
       if (check.status !== 'in_progress') return html(res, 'Verification status', `<p>${result(check).status === 'needs_review' ? 'Your check is awaiting review.' : 'Return to HousingBridge to see your current verification status.'}</p><a href="${returnUrl}">Return to HousingBridge</a>`);
       return html(res, 'Submit synthetic identity evidence', `<p>For testing only. No real documents or photos are accepted.</p><form action="/browser/submit"><label>Document type <select name="type"><option value="state-id">State ID</option><option value="license">Driver’s license</option><option value="passport">Passport</option></select></label><p><label>Test evidence <select name="match"><option value="match">Matching name and birth date</option><option value="mismatch">Mismatched name</option></select></label></p><button>Submit sample evidence</button></form>`);
@@ -242,11 +247,11 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ready: true });
     }
     if (req.method === 'GET' && path === '/review') {
-      if (!cookie(req, 'pb_review')) return html(res, 'Reviewer sign-in', '<p>Open the reviewer workspace from HousingBridge.</p>');
+      if (!cookie(req, 'pb_review')) return html(res, 'Reviewer sign-in', `<p>Open the reviewer workspace from HousingBridge.</p><a href="${returnUrl}">Open HousingBridge staging</a>`, true);
       try { await reviewer(req); } catch (error) {
         if (!(error instanceof Failure) || error.status !== 401) throw error;
         setCookie(res, 'pb_review', '', 0);
-        return html(res, 'Reviewer sign-in', '<p>Open the reviewer workspace from HousingBridge.</p>');
+        return html(res, 'Reviewer sign-in', `<p>Open the reviewer workspace from HousingBridge.</p><a href="${returnUrl}">Open HousingBridge staging</a>`, true);
       }
       const rows = await sql`select id,reference from proofbench_hosted.checks where status='needs_review' order by created_at limit 30`;
       const cards = rows.map(row => `<section><h2>Sample check</h2><p>${row.reference}</p><a href="/review/${row.id}">Review evidence</a></section>`).join('');

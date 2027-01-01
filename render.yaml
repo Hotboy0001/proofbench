@@ -13,3 +13,33 @@ services:
         sync: false
       - key: PROOFBENCH_BENCHMARK_DATABASE_URL
         sync: false
+  - type: web
+    name: proofbench-housingbridge-staging
+    runtime: node
+    plan: free
+    branch: staging-hosted-benchmark
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci
+    startCommand: node server/hosted.ts
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.14.0
+      - key: PROOFBENCH_HOUSINGBRIDGE_RETURN_URL
+        value: https://housingbridge-staging.vercel.app/pilot/verification
+      - key: PROOFBENCH_DATABASE_URL
+        sync: false
+      - key: PROOFBENCH_SERVICE_KEY
+        sync: false
+      - key: PROOFBENCH_RESULT_SIGNING_KEY
+        sync: false
+      - key: PROOFBENCH_REVIEW_SSO_KEY
+        sync: false
+      - key: PROOFBENCH_SUPABASE_URL
+        sync: false
+      - key: PROOFBENCH_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: PROOFBENCH_STORAGE_USER_EMAIL
+        sync: false
+      - key: PROOFBENCH_STORAGE_USER_PASSWORD
+        sync: false
