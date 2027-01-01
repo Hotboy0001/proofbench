@@ -17,20 +17,36 @@
     </div>
   </header>
   <main class="shell dashboard">
-    <div class="intro">
-      <h1>Verification workspace</h1>
-      <p>Create applicant links, inspect submitted evidence, and record secondary verification.</p>
-    </div>
-    <section class="panel login-panel" id="login" hidden aria-labelledby="login-title">
-      <h2 id="login-title" tabindex="-1">Open your workspace</h2>
-      <p>Use the sandbox operator key shown when Proofbench starts.</p>
-      <form id="login-form">
-        <label>Operator key<input name="key" type="password" autocomplete="off" required></label>
-        <button type="submit" class="primary">Sign in</button>
-      </form>
-      <p role="status" id="login-message"></p>
+    <section class="login-stage" id="login" hidden aria-labelledby="login-title">
+      <div class="login-story">
+        <p class="login-context">Verification workspace <span aria-hidden="true">/</span> Sandbox</p>
+        <h1>Review the evidence behind each identity check.</h1>
+        <p>Open applicant checks, compare extracted ID fields, and record a reviewer decision from one workspace.</p>
+        <div class="login-sequence" aria-label="Review workflow">
+          <span>Applicant evidence</span><span aria-hidden="true">→</span><span>Secondary review</span><span aria-hidden="true">→</span><span>Decision</span>
+        </div>
+      </div>
+      <div class="login-panel panel">
+        <p class="login-panel-context">Operator access</p>
+        <h2 id="login-title" tabindex="-1">Open your workspace</h2>
+        <p>Enter the sandbox operator key shown when Proofbench starts.</p>
+        <form id="login-form">
+          <label for="operator-key">Operator key</label>
+          <div class="key-field">
+            <input id="operator-key" name="key" type="password" autocomplete="off" aria-describedby="key-help login-message" required>
+            <button id="toggle-operator-key" class="key-toggle" type="button" aria-label="Show key" aria-pressed="false">Show</button>
+          </div>
+          <p id="key-help" class="field-help">This key opens your tenant’s synthetic checks.</p>
+          <button type="submit" class="primary login-submit" data-busy-label="Signing in…">Sign in</button>
+        </form>
+        <p role="alert" aria-live="polite" id="login-message"></p>
+      </div>
     </section>
     <section id="operator" hidden aria-labelledby="tenant-name">
+      <div class="intro">
+        <h1>Verification workspace</h1>
+        <p>Create applicant links, inspect submitted evidence, and record secondary verification.</p>
+      </div>
       <div class="tenant-bar">
         <h2 id="tenant-name" tabindex="-1"></h2>
         <button class="plain" type="button" id="sign-out">Sign out</button>

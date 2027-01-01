@@ -59,9 +59,19 @@ function showLogin() {
   get('login').hidden = false;
   get('create-form').reset();
   get('login-form').reset();
+  setKeyVisibility(false);
+  get('operator-key').removeAttribute('aria-invalid');
   message('tenant-name','');
   message('list-message','');
   get('login-title').focus();
+}
+
+function setKeyVisibility(visible) {
+  get('operator-key').type = visible ? 'text' : 'password';
+  const toggle = get('toggle-operator-key');
+  toggle.textContent = visible ? 'Hide' : 'Show';
+  toggle.setAttribute('aria-label', visible ? 'Hide key' : 'Show key');
+  toggle.setAttribute('aria-pressed', String(visible));
 }
 
 function drawRuns(runs) {
@@ -221,24 +231,44 @@ function action(button, form, messageId, handler) {
   const target = form || button;
   target.addEventListener(form ? 'submit' : 'click',async (event) => {
     event.preventDefault();
+    const label = button.textContent;
     button.disabled = true;
+    if (button.dataset.busyLabel) button.textContent = button.dataset.busyLabel;
+    if (form) form.setAttribute('aria-busy','true');
     const workspace = workspaceEpoch;
     const check = selected;
     message(messageId,'');
     try {
       await handler();
     } catch (error) {
-      if (workspace === workspaceEpoch && check === selected) message(messageId,error.message);
+      if (workspace === workspaceEpoch && check === selected) {
+        message(messageId,error.message);
+        if (messageId === 'login-message') {
+          get('operator-key').setAttribute('aria-invalid','true');
+          get('operator-key').focus();
+        }
+      }
     } finally {
       button.disabled = false;
+      button.textContent = label;
+      if (form) form.removeAttribute('aria-busy');
     }
   });
 }
 
 const login = get('login-form');
-action(login.querySelector('button'),login,'login-message',async () => {
+get('toggle-operator-key').addEventListener('click', () => {
+  setKeyVisibility(get('operator-key').type === 'password');
+  get('operator-key').focus();
+});
+get('operator-key').addEventListener('input', () => {
+  get('operator-key').removeAttribute('aria-invalid');
+  message('login-message','');
+});
+action(login.querySelector('button[type=submit]'),login,'login-message',async () => {
   const tenant = await api('/api/operator',{method:'POST',body:{key:new FormData(login).get('key')}});
   login.reset();
+  setKeyVisibility(false);
   await showWorkspace(tenant);
 });
 action(get('sign-out'),null,'list-message',async () => {
