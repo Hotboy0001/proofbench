@@ -3,20 +3,6 @@ services:
     name: proofbench-synthetic-benchmark
     runtime: node
     plan: free
-    buildCommand: npm ci
-    startCommand: node server/benchmark.ts
-    healthCheckPath: /health
-    envVars:
-      - key: NODE_VERSION
-        value: 24.14.0
-      - key: PROOFBENCH_BENCHMARK_KEY
-        sync: false
-      - key: PROOFBENCH_BENCHMARK_DATABASE_URL
-        sync: false
-  - type: web
-    name: proofbench-housingbridge-staging
-    runtime: node
-    plan: free
     branch: staging-hosted-benchmark
     autoDeployTrigger: checksPass
     buildCommand: npm ci
